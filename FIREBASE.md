@@ -25,7 +25,7 @@
 ```bash
 npm install -g firebase-tools
 firebase login
-firebase use --add          # اختر مشروعك الجديد
+                            # المشروع tasili2 محدد مسبقًا في .firebaserc
 firebase deploy             # ينشر الموقع وقواعد قاعدة البيانات معًا
 ```
 يظهر في النهاية الرابط: `https://اسم-المشروع.web.app`
