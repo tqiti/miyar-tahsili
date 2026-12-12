@@ -8,3 +8,5 @@
 ## حفظ البيانات
 - **الوضع الحالي:** يُحفظ تقدم كل طالب على جهازه (localStorage).
 - **لتفعيل الحسابات ومتابعة المعلم:** أنشئ مشروع Firebase مستقلًا، وفعّل Authentication (Google والبريد) وFirestore، ثم الصق إعداداته في `window.MIYAR_CONFIG` داخل `index.html`، واكتب بريد مالك المنصة في `ownerEmail`، وأضف نطاق موقعك إلى Authorized domains.
+
+خطوات النشر على Firebase وتفعيل الحسابات كاملة في [FIREBASE.md](FIREBASE.md). الملفان `firebase.json` و`firestore.rules` جاهزان.

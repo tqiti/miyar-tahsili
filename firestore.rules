@@ -1,0 +1,73 @@
+rules_version = '2';
+// قواعد أمان أكاديمية معيار التفوق للتحصيلي
+// قبل النشر: ضع بريد مالك المنصة مكان OWNER_EMAIL في الدالة isOwner (البريد نفسه في ownerEmail داخل index.html)
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function isOwner() {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == 'OWNER_EMAIL';
+    }
+    function role() {
+      return exists(/databases/$(database)/documents/roles/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role : '';
+    }
+    function isStaff() { return isOwner() || (signedIn() && role() in ['teacher', 'partner']); }
+    function onlyKeys(keys) { return request.resource.data.keys().hasOnly(keys); }
+
+    // نتائج الطالب: يكتبها صاحبها فقط، ويقرؤها هو والمعلمون
+    match /results/{uid} {
+      allow read: if isSelf(uid) || isStaff();
+      allow write: if isSelf(uid);
+    }
+    // لوحة المتصدرين
+    match /board/{uid} {
+      allow read: if signedIn();
+      allow write: if isSelf(uid) && onlyKeys(['points', 'streak', 'updatedAt'])
+        && request.resource.data.points is number;
+    }
+    // التصويت لإعادة الشرح: صوت واحد لكل مستخدم
+    match /votes/{uid} {
+      allow read: if signedIn();
+      allow write: if isSelf(uid) && onlyKeys(['t']) && request.resource.data.t is string
+        && request.resource.data.t.size() < 100;
+    }
+    // أسئلة الطلاب للمعلمين: يكتبها الطالب في مستنده، ويرد المعلم
+    match /asks/{uid} {
+      allow read: if signedIn();
+      allow write: if (isSelf(uid) || isStaff()) && onlyKeys(['items'])
+        && request.resource.data.items is list && request.resource.data.items.size() <= 20;
+    }
+    // بنك أسئلة الشركاء: يقترح المعلم أو الشريك، ويعتمد المالك
+    match /questions/{qid} {
+      allow read: if signedIn();
+      allow create: if isStaff() && request.resource.data.by == request.auth.uid
+        && request.resource.data.st == 'قيد المراجعة';
+      allow update, delete: if isOwner();
+    }
+    // روابط Zoom
+    match /settings/{doc} {
+      allow read: if signedIn();
+      allow write: if isStaff();
+    }
+    // الاسم الظاهر للمستخدم
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if isSelf(uid) && onlyKeys(['name', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+    }
+    // البريد الإلكتروني: لا يراه إلا صاحبه والمالك
+    match /private/{uid} {
+      allow read: if isSelf(uid) || isOwner();
+      allow write: if isSelf(uid) && onlyKeys(['email']);
+    }
+    // الصلاحيات: يمنحها المالك فقط
+    match /roles/{uid} {
+      allow read: if isSelf(uid) || isOwner();
+      allow create, update: if isOwner() && onlyKeys(['role'])
+        && request.resource.data.role in ['teacher', 'partner'];
+      allow delete: if isOwner();
+    }
+  }
+}
